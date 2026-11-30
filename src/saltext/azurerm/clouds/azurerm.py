@@ -117,6 +117,11 @@ The Azure Resource Manager cloud module is used to control access to Microsoft A
 
       List of application security groups to be attached on the network interfaces created for this vm.
 
+    **windows_2025_support_enabled**:
+      .. versionadded:: 4.5.0
+
+      Boolean to configure Uefi, Secure Boot and Virtual TPM for use with Windows 2025 and other OS needing that.
+
 Example ``/etc/salt/cloud.providers`` or
 ``/etc/salt/cloud.providers.d/azure.conf`` configuration:
 
@@ -1044,6 +1049,10 @@ def request_instance(vm_, kwargs=None):  # pylint: disable=unused-argument
     VirtualMachine = getattr(compute_models, "VirtualMachine")
     # pylint: disable=invalid-name
     VirtualMachineIdentity = getattr(compute_models, "VirtualMachineIdentity")
+    # pylint: disable=invalid-name
+    SecurityProfile = getattr(compute_models, "SecurityProfile")
+    # pylint: disable=invalid-name
+    UefiSettings = getattr(compute_models, "UefiSettings")
 
     subscription_id = config.get_cloud_config_value(
         "subscription_id", get_configured_provider(), __opts__, search_global=False
@@ -1374,6 +1383,9 @@ def request_instance(vm_, kwargs=None):  # pylint: disable=unused-argument
     license_type = config.get_cloud_config_value(
         "license_type", vm_, __opts__, search_global=False, default=None
     )
+    windows_2025_support_enabled = config.get_cloud_config_value(
+        "windows_2025_support_enabled", vm_, __opts__, search_global=False, default=False
+    )
 
     params = VirtualMachine(
         location=vm_["location"],
@@ -1399,6 +1411,17 @@ def request_instance(vm_, kwargs=None):  # pylint: disable=unused-argument
         identity=VirtualMachineIdentity(
             type=identity_type,
             user_assigned_identities=user_assigned_identities,
+        ),
+        security_profile=SecurityProfile(
+            security_type="TrustedLaunch" if windows_2025_support_enabled else "Standard",
+            uefi_settings=(
+                UefiSettings(
+                    secure_boot_eanbled=True,
+                    v_tpm_enabled=True,
+                )
+                if windows_2025_support_enabled
+                else None
+            ),
         ),
         availability_set=availability_set,
         license_type=license_type,
